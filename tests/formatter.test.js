@@ -1,0 +1,59 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { format, analyze, splitSentences } = require('../formatter.js');
+
+test('문장마다 빈 줄을 넣는다', () => {
+  const r = format('오늘 다녀왔습니다. 정말 좋았어요! 또 갈까요? 네');
+  assert.strictEqual(r.text, '오늘 다녀왔습니다.\n\n정말 좋았어요!\n\n또 갈까요?\n\n네');
+});
+
+test('소수점과 번호는 문장 끝으로 보지 않는다', () => {
+  assert.deepStrictEqual(splitSentences('둘레 4.2km 길입니다. 1. 주차장에서 출발합니다.'),
+    ['둘레 4.2km 길입니다.', '1. 주차장에서 출발합니다.']);
+});
+
+test('소제목과 사진 자리는 그대로 둔다', () => {
+  const src = '## 외관 — 골목 끝 가게\n[사진: 1000008918 — 밤에 본 외관.  간판]\n가게가 보입니다. 들어갑니다.';
+  const r = format(src);
+  assert.strictEqual(r.text,
+    '## 외관 — 골목 끝 가게\n\n[사진: 1000008918 — 밤에 본 외관.  간판]\n\n가게가 보입니다.\n\n들어갑니다.');
+  assert.strictEqual(r.stats.headings, 1);
+  assert.strictEqual(r.stats.photos, 1);
+});
+
+test('해시태그는 맨 끝 한 줄로 모으고 중복은 뺀다', () => {
+  const r = format('청주 맛집 #청주맛집 입니다.\n#족발 #청주맛집,\n끝.');
+  assert.strictEqual(r.text, '청주 맛집 입니다.\n\n끝.\n\n#청주맛집 #족발');
+  assert.strictEqual(r.stats.hashtags, 2);
+});
+
+test('## 소제목은 해시태그로 착각하지 않는다', () => {
+  const r = format('## 메뉴\n본문입니다.');
+  assert.ok(!/#메뉴$/.test(r.text.split('\n').pop()));
+  assert.strictEqual(r.stats.headings, 1);
+});
+
+test('> 인용구 소제목도 소제목으로 센다', () => {
+  assert.strictEqual(analyze('> 외관\n\n본문.').headings, 1);
+});
+
+test('글자 수는 사진 자리·해시태그 줄·소제목 표시를 빼고 공백 포함으로 센다', () => {
+  const s = analyze('## 가나\n\n[사진: a — b]\n\n다라 마.\n\n#태그 #태그2');
+  assert.strictEqual(s.chars, 2 + 5); // "가나" + "다라 마."
+  assert.strictEqual(s.underMinimum, true);
+});
+
+test('2,000자 이상이면 미만 경고가 없다', () => {
+  const s = analyze('가'.repeat(2000));
+  assert.strictEqual(s.underMinimum, false);
+});
+
+test('옵션을 끄면 문장을 나누지 않고 해시태그도 그대로 둔다', () => {
+  const r = format('하나. 둘. #태그', { sentenceBreak: false, collectHashtags: false });
+  assert.strictEqual(r.text, '하나. 둘. #태그');
+});
+
+test('윈도우 줄바꿈과 여러 빈 줄을 정리한다', () => {
+  const r = format('첫 줄.\r\n\r\n\r\n\r\n둘째   줄.');
+  assert.strictEqual(r.text, '첫 줄.\n\n둘째 줄.');
+});

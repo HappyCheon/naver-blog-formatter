@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>블로그 서식 정리기</title>
+  <meta name="description" content="초안을 붙여넣으면 네이버 블로그 서식(1문장 1빈줄·소제목·사진 자리·해시태그·글자 수)으로 정리해 주는 도구">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>블로그 서식 정리기</h1>
+    <p class="sub">초안을 붙여넣고 <b>서식 정리</b>를 누르면, 정리된 글을 <b>복사</b>해 네이버 에디터에 직접 붙여넣으세요.</p>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <div class="card-head">
+        <h2>① 초안</h2>
+        <div class="actions">
+          <button type="button" id="btn-sample" class="ghost">예시 넣기</button>
+          <button type="button" id="btn-clear" class="ghost">지우기</button>
+        </div>
+      </div>
+      <textarea id="input" spellcheck="false" placeholder="여기에 초안을 붙여넣으세요.
+
+## 소제목은 이렇게
+[사진: 1000008918 — 사진 설명]
+본문 문장은 그냥 이어서 써도 됩니다. 마침표 뒤에서 나눠 드려요.
+#해시태그 는 어디에 있어도 글 끝으로 모아요."></textarea>
+      <div class="options">
+        <label><input type="checkbox" id="opt-sentence" checked> 문장마다 빈 줄</label>
+        <label><input type="checkbox" id="opt-hashtag" checked> 해시태그를 맨 끝 한 줄로</label>
+      </div>
+      <button type="button" id="btn-format" class="primary">서식 정리 <span class="kbd">Ctrl+Enter</span></button>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>② 정리된 글</h2>
+        <div class="actions">
+          <button type="button" id="btn-copy" class="primary small" disabled>복사</button>
+        </div>
+      </div>
+      <textarea id="output" spellcheck="false" placeholder="서식 정리 결과가 여기에 나옵니다. 여기서 직접 고쳐도 아래 숫자가 바로 다시 계산돼요."></textarea>
+      <dl class="stats" id="stats">
+        <div class="stat wide" id="stat-chars-box"><dt>글자 수 (공백 포함)</dt><dd><span id="stat-chars">0</span>자 <small id="stat-warn"></small></dd></div>
+        <div class="stat"><dt>공백 제외</dt><dd id="stat-nospace">0</dd></div>
+        <div class="stat"><dt>소제목</dt><dd id="stat-headings">0</dd></div>
+        <div class="stat"><dt>사진 자리</dt><dd id="stat-photos">0</dd></div>
+        <div class="stat"><dt>해시태그</dt><dd id="stat-tags">0</dd></div>
+      </dl>
+      <p class="note">글자 수는 사진 자리·해시태그 줄·소제목 표시(## , &gt; )를 뺀 본문 기준입니다.</p>
+      <p class="toast" id="toast" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>네이버 화면에 자동으로 입력하지 않습니다. 붙여넣기는 직접 하세요. 초안은 이 브라우저에만 저장됩니다.</p>
+  </footer>
+
+  <script src="formatter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
