@@ -106,6 +106,32 @@
     }
   }
 
+
+  // 구글 문서 등에서 붙여넣을 때 굵은 줄을 "## " 소제목으로 바꾼다
+  function insertAtCursor(el, text) {
+    el.focus();
+    var ok = false;
+    try { ok = document.execCommand('insertText', false, text); } catch (e) { ok = false; }
+    if (!ok) {
+      var start = el.selectionStart, end = el.selectionEnd;
+      el.setRangeText(text, start, end, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  input.addEventListener('paste', function (e) {
+    var cd = e.clipboardData;
+    if (!cd) return;
+    var html = cd.getData('text/html');
+    if (!html) return; // 서식 없는 글은 브라우저 기본 붙여넣기
+    var r = F.htmlToText(html);
+    if (!r.headings || !r.text) return; // 굵은 줄이 없으면 기본 붙여넣기
+    e.preventDefault();
+    insertAtCursor(input, r.text);
+    save();
+    toast('굵은 줄 ' + r.headings + '개를 ## 소제목으로 바꿔 붙여넣었어요.');
+  });
+
   $('btn-format').addEventListener('click', runFormat);
   btnCopy.addEventListener('click', copy);
   $('btn-clear').addEventListener('click', function () {

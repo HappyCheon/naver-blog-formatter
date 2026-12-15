@@ -170,5 +170,94 @@
     };
   }
 
-  return { format: format, analyze: analyze, splitSentences: splitSentences, MIN_CHARS: 2000 };
+
+  // ── 붙여넣기 HTML → 글자 ─────────────────────────────────────────
+  // 구글 문서 등에서 복사하면 굵게 표시가 사라진다. 클립보드의 HTML을 읽어
+  // 문단 전체가 굵은 줄(또는 제목 스타일 줄)을 "## " 소제목 줄로 바꾼다.
+  var BLOCK_TAGS = /^(p|div|h[1-6]|li|tr|blockquote|pre|ul|ol|table|tbody|thead|section|article|header|footer)$/;
+  var VOID_TAGS = /^(br|img|meta|hr|input|link|col|wbr|source)$/;
+  var SKIP_TAGS = /^(style|script|head|title)$/;
+  var HEADING_MAX = 80; // 이보다 긴 굵은 문단은 강조 문장으로 보고 그대로 둔다
+
+  function decodeEntities(str) {
+    return str.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, function (m, e) {
+      if (e[0] === '#') {
+        var code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return isNaN(code) ? m : String.fromCodePoint(code);
+      }
+      var map = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+      return Object.prototype.hasOwnProperty.call(map, e.toLowerCase()) ? map[e.toLowerCase()] : m;
+    });
+  }
+
+  // 태그의 style 속성에서 굵기를 읽는다. true=굵게, false=보통, null=정보 없음
+  function weightFromAttrs(attrs) {
+    var m = /style\s*=\s*("([^"]*)"|'([^']*)')/i.exec(attrs || '');
+    if (!m) return null;
+    var w = /font-weight\s*:\s*([^;]+)/i.exec(m[2] !== undefined ? m[2] : m[3]);
+    if (!w) return null;
+    var v = w[1].trim().toLowerCase();
+    if (v === 'bold' || v === 'bolder') return true;
+    if (v === 'normal' || v === 'lighter') return false;
+    var n = parseInt(v, 10);
+    return isNaN(n) ? null : n >= 600;
+  }
+
+  function htmlToText(html) {
+    var src = String(html || '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<!DOCTYPE[^>]*>/gi, '');
+    var re = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>|([^<]+)/g;
+    var stack = [{ tag: '#root', bold: false }];
+    var lines = [], runs = [], headingTag = false, skip = 0, headings = 0, m;
+
+    function endParagraph(force) {
+      var text = runs.map(function (r) { return r.text; }).join('')
+        .replace(/[​-‍﻿]/g, '').replace(/[ \t ]+/g, ' ').trim();
+      var visible = runs.filter(function (r) { return r.text.replace(/[\s ​-‍﻿]/g, ''); });
+      var allBold = visible.length > 0 && visible.every(function (r) { return r.bold; });
+      if (text) {
+        var already = /^(#|>|\[|\*\*)/.test(text);
+        if ((allBold || headingTag) && !already && Array.from(text).length <= HEADING_MAX) {
+          lines.push('## ' + text); headings++;
+        } else {
+          lines.push(text);
+        }
+      } else if (force) {
+        lines.push('');
+      }
+      runs = []; headingTag = false;
+    }
+
+    while ((m = re.exec(src))) {
+      if (m[4] !== undefined) {
+        if (!skip) runs.push({ text: decodeEntities(m[4]).replace(/[\r\n]+/g, ' '), bold: stack[stack.length - 1].bold });
+        continue;
+      }
+      var closing = m[1] === '/', tag = m[2].toLowerCase(), attrs = m[3];
+      if (SKIP_TAGS.test(tag)) { skip += closing ? (skip ? -1 : 0) : 1; continue; }
+      if (skip) continue;
+      if (tag === 'br') { endParagraph(true); continue; }
+      if (BLOCK_TAGS.test(tag)) endParagraph(false);
+      if (VOID_TAGS.test(tag)) continue;
+      if (closing) {
+        for (var i = stack.length - 1; i > 0; i--) {
+          if (stack[i].tag === tag) { stack.length = i; break; }
+        }
+        continue;
+      }
+      if (/^h[1-6]$/.test(tag)) headingTag = true;
+      var parent = stack[stack.length - 1].bold;
+      var styled = weightFromAttrs(attrs);
+      var bold = styled !== null ? styled : (/^(b|strong|h[1-6]|th)$/.test(tag) ? true : parent);
+      if (!/\/\s*$/.test(attrs)) stack.push({ tag: tag, bold: bold });
+    }
+    endParagraph(false);
+
+    // 앞뒤 빈 줄과 연속된 빈 줄을 정리한다
+    var text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+    return { text: text, headings: headings };
+  }
+
+  return { format: format, analyze: analyze, splitSentences: splitSentences, htmlToText: htmlToText, MIN_CHARS: 2000 };
 });

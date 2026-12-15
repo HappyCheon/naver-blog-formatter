@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { format, analyze, splitSentences } = require('../formatter.js');
+const F = require('../formatter.js');
 
 test('문장마다 빈 줄을 넣는다', () => {
   const r = format('오늘 다녀왔습니다. 정말 좋았어요! 또 갈까요? 네');
@@ -94,4 +95,37 @@ test('[동영상: ...] 줄은 손대지 않고 따로 세며 글자 수에서 �
   assert.strictEqual(r.stats.videos, 1);
   assert.strictEqual(r.stats.photos, 1);
   assert.strictEqual(r.stats.chars, 3);
+});
+
+test('붙여넣기 HTML: 구글 문서의 굵은 문단은 ## 소제목이 된다', () => {
+  const html = '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-x">'
+    + '<p dir="ltr"><span style="font-weight:400;">날은 흐렸습니다.</span></p><br />'
+    + '<p dir="ltr"><span style="font-weight:700;">겨울 오후, 미호천 위로 놓인 돌다리를 만나다</span></p>'
+    + '<p dir="ltr"><span style="font-weight:700;">309m를 걸어서 </span><span style="font-weight:700;">건너 보니</span><span style="font-weight:400;"> </span></p>'
+    + '</b>';
+  const r = F.htmlToText(html);
+  assert.equal(r.headings, 2);
+  assert.equal(r.text, '날은 흐렸습니다.\n\n## 겨울 오후, 미호천 위로 놓인 돌다리를 만나다\n## 309m를 걸어서 건너 보니');
+});
+
+test('붙여넣기 HTML: 문장 속 일부만 굵으면 소제목이 아니다', () => {
+  const html = '<p><span style="font-weight:400;">주차장에서 </span><span style="font-weight:700;">조금만</span><span style="font-weight:400;"> 걸으면 됩니다.</span></p>';
+  const r = F.htmlToText(html);
+  assert.equal(r.headings, 0);
+  assert.equal(r.text, '주차장에서 조금만 걸으면 됩니다.');
+});
+
+test('붙여넣기 HTML: b/strong 태그와 제목 스타일도 소제목, 사진·동영상·해시태그 줄은 그대로', () => {
+  const html = '<h2>메뉴 소개</h2><p><strong>주차 안내</strong></p>'
+    + '<p><b>[동영상: 1000009592]</b></p><p><b>#진천농다리</b></p><p>본문 &amp; 설명&nbsp;입니다.</p>';
+  const r = F.htmlToText(html);
+  assert.equal(r.headings, 2);
+  assert.equal(r.text, '## 메뉴 소개\n## 주차 안내\n[동영상: 1000009592]\n#진천농다리\n본문 & 설명 입니다.');
+});
+
+test('붙여넣기 HTML: 너무 긴 굵은 문단은 강조 문장으로 보고 그대로 둔다', () => {
+  const long = '가'.repeat(81);
+  const r = F.htmlToText('<p><b>' + long + '</b></p>');
+  assert.equal(r.headings, 0);
+  assert.equal(r.text, long);
 });
