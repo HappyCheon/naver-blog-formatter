@@ -12,7 +12,8 @@
   'use strict';
 
   var PHOTO_RE = /^\[사진\s*:.*\]$/;          // [사진: 파일명 — 설명]
-  var HEADING_RE = /^(##|>)\s+\S/;            // ## 소제목  또는  > 소제목
+  var HEADING_RE = /^##\s*[^#\s]/;           // ## 소제목 (네이버 인용구 4번)
+  var LIST_RE = /^>\s*\S/;                   // > 목록 줄 (네이버 인용구 2번)
   var HASHTAG_RE = /(^|\s)#([^\s#]+)/g;       // #해시태그 (## 소제목은 제외)
   var SENTENCE_END_RE = /[.?!…]+["'”’」』)\]]*(?=\s)/g;
   var LIST_NUMBER_RE = /^(\d{1,3}|[가-힣A-Za-z])[.)]$/; // "1." 같은 번호는 문장 끝이 아님
@@ -57,9 +58,24 @@
     var hashtags = [];
     var seen = Object.create(null);
 
+    var listBlock = null; // 이어진 '> ' 줄을 한 묶음으로 모은다
+
     lines.forEach(function (raw) {
       var trimmed = raw.trim();
-      if (!trimmed) return;
+      if (!trimmed) { listBlock = null; return; }
+
+      // '> ' 목록 줄: 바로 붙은 줄끼리 빈 줄 없이 한 묶음으로 둔다
+      if (LIST_RE.test(trimmed)) {
+        var item = trimmed.replace(/^>\s*/, '> ').replace(/\s{2,}/g, ' ');
+        if (listBlock) {
+          listBlock.push(item);
+        } else {
+          listBlock = [item];
+          blocks.push(listBlock);
+        }
+        return;
+      }
+      listBlock = null;
 
       // (3) 사진 자리는 손대지 않는다
       if (PHOTO_RE.test(trimmed)) {
@@ -67,7 +83,7 @@
         return;
       }
       // (2) 소제목은 그대로 둔다 ("##소제목"처럼 붙여 쓴 것도 "## "로 맞춤)
-      if (HEADING_RE.test(trimmed) || /^##[^#\s]/.test(trimmed)) {
+      if (HEADING_RE.test(trimmed)) {
         blocks.push(trimmed.replace(/^##\s*/, '## ').replace(/\s{2,}/g, ' '));
         return;
       }
@@ -93,31 +109,39 @@
       }
     });
 
-    var output = blocks.join('\n\n');
+    var output = blocks.map(function (b) { return Array.isArray(b) ? b.join('\n') : b; }).join('\n\n');
     if (hashtags.length) {
       output += (output ? '\n\n' : '') + hashtags.join(' ');
     }
     return { text: output, stats: analyze(output) };
   }
 
-  // 글 상태 세기: 소제목·사진 자리·해시태그 개수와 본문 글자 수
+  // 글 상태 세기: 소제목·목록 묶음·사진 자리·해시태그 개수와 본문 글자 수
   function analyze(text) {
     var lines = normalize(text).split('\n');
-    var headings = 0, photos = 0, tags = 0, chars = 0, charsNoSpace = 0, sentences = 0;
+    var headings = 0, lists = 0, photos = 0, tags = 0, chars = 0, charsNoSpace = 0, sentences = 0;
+    var inList = false;
 
     lines.forEach(function (raw) {
       var line = raw.trim();
-      if (!line) return;
-      if (PHOTO_RE.test(line)) { photos++; return; }
-      if (HEADING_RE.test(line) || /^##[^#\s]/.test(line)) {
-        headings++;
-        line = line.replace(/^(##|>)\s*/, '');
+      if (!line) { inList = false; return; }
+      if (LIST_RE.test(line)) {
+        if (!inList) lists++;
+        inList = true;
+        line = line.replace(/^>\s*/, '');
       } else {
-        var lineTags = line.match(HASHTAG_RE) || [];
-        tags += lineTags.length;
-        line = line.replace(HASHTAG_RE, '$1').trim();
-        if (!line) return; // 해시태그만 있는 줄은 글자 수에서 뺀다
-        sentences++;
+        inList = false;
+        if (PHOTO_RE.test(line)) { photos++; return; }
+        if (HEADING_RE.test(line)) {
+          headings++;
+          line = line.replace(/^##\s*/, '');
+        } else {
+          var lineTags = line.match(HASHTAG_RE) || [];
+          tags += lineTags.length;
+          line = line.replace(HASHTAG_RE, '$1').trim();
+          if (!line) return; // 해시태그만 있는 줄은 글자 수에서 뺀다
+          sentences++;
+        }
       }
       chars += Array.from(line).length;
       charsNoSpace += Array.from(line.replace(/\s/g, '')).length;
@@ -127,6 +151,7 @@
       chars: chars,
       charsNoSpace: charsNoSpace,
       headings: headings,
+      lists: lists,
       photos: photos,
       hashtags: tags,
       lines: sentences,

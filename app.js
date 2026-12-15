@@ -14,6 +14,9 @@
     '#청주맛집 #산남동맛집',
     '## 메뉴 — 첫 주문은 3인분부터',
     '[사진: 1000008921 — 메뉴판]',
+    '> 통오겹 1인분',
+    '> 통목살 1인분',
+    '> 껍데기 추가',
     '통오겹과 통목살을 1인분씩, 거기에 껍데기를 더했습니다! 초벌이 되어 나와서 굽는 시간이 짧았어요. 소스가 5단계라 골라 먹는 재미가 있습니까? 네, 있습니다.',
     '#청주고기집 #청주맛집'
   ].join('\n');
@@ -26,6 +29,7 @@
     $('stat-chars').textContent = s.chars.toLocaleString('ko-KR');
     $('stat-nospace').textContent = s.charsNoSpace.toLocaleString('ko-KR');
     $('stat-headings').textContent = s.headings;
+    $('stat-lists').textContent = s.lists;
     $('stat-photos').textContent = s.photos;
     $('stat-tags').textContent = s.hashtags;
     var warn = $('stat-warn'), box = $('stat-chars-box');

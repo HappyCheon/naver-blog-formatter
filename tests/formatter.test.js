@@ -33,13 +33,31 @@ test('## 소제목은 해시태그로 착각하지 않는다', () => {
   assert.strictEqual(r.stats.headings, 1);
 });
 
-test('> 인용구 소제목도 소제목으로 센다', () => {
-  assert.strictEqual(analyze('> 외관\n\n본문.').headings, 1);
+test('> 목록 줄은 빈 줄 없이 한 묶음으로 두고, 소제목과 따로 센다', () => {
+  const src = '## 준비물\n> 파크골프채 1개\n> 공 2개\n>장갑\n처음엔 채 하나면 충분해요. 공은 여분을 챙기세요.';
+  const r = format(src);
+  assert.strictEqual(r.text,
+    '## 준비물\n\n> 파크골프채 1개\n> 공 2개\n> 장갑\n\n처음엔 채 하나면 충분해요.\n\n공은 여분을 챙기세요.');
+  assert.strictEqual(r.stats.headings, 1);
+  assert.strictEqual(r.stats.lists, 1);
 });
 
-test('글자 수는 사진 자리·해시태그 줄·소제목 표시를 빼고 공백 포함으로 센다', () => {
-  const s = analyze('## 가나\n\n[사진: a — b]\n\n다라 마.\n\n#태그 #태그2');
-  assert.strictEqual(s.chars, 2 + 5); // "가나" + "다라 마."
+test('빈 줄로 떨어진 > 줄은 다른 묶음으로 센다', () => {
+  const r = format('> 하나\n> 둘\n\n> 셋\n본문.\n> 넷');
+  assert.strictEqual(r.text, '> 하나\n> 둘\n\n> 셋\n\n본문.\n\n> 넷');
+  assert.strictEqual(r.stats.lists, 3);
+  assert.strictEqual(r.stats.headings, 0);
+});
+
+test('> 목록 줄 안의 문장과 해시태그는 손대지 않는다', () => {
+  const r = format('> 주차 가능. 2시간 무료 #주차');
+  assert.strictEqual(r.text, '> 주차 가능. 2시간 무료 #주차');
+  assert.strictEqual(r.stats.hashtags, 0);
+});
+
+test('글자 수는 사진 자리·해시태그 줄·소제목/목록 표시를 빼고 공백 포함으로 센다', () => {
+  const s = analyze('## 가나\n\n> 바사\n\n[사진: a — b]\n\n다라 마.\n\n#태그 #태그2');
+  assert.strictEqual(s.chars, 2 + 2 + 5); // "가나" + "바사" + "다라 마."
   assert.strictEqual(s.underMinimum, true);
 });
 
