@@ -31,6 +31,7 @@
     $('stat-headings').textContent = s.headings;
     $('stat-lists').textContent = s.lists;
     $('stat-photos').textContent = s.photos;
+    $('stat-videos').textContent = s.videos;
     $('stat-tags').textContent = s.hashtags;
     var warn = $('stat-warn'), box = $('stat-chars-box');
     if (!output.value.trim()) {

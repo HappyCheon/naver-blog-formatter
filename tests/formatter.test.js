@@ -75,3 +75,23 @@ test('윈도우 줄바꿈과 여러 빈 줄을 정리한다', () => {
   const r = format('첫 줄.\r\n\r\n\r\n\r\n둘째   줄.');
   assert.strictEqual(r.text, '첫 줄.\n\n둘째 줄.');
 });
+
+test('한 줄 전체가 **굵은 글씨**면 ## 소제목으로 바꾼다', () => {
+  const r = format('**겨울 오후, 미호천 위로 놓인 돌다리를 만나다**\n주차장에 차를 세웠습니다. 걸었습니다.');
+  assert.strictEqual(r.text, '## 겨울 오후, 미호천 위로 놓인 돌다리를 만나다\n\n주차장에 차를 세웠습니다.\n\n걸었습니다.');
+  assert.strictEqual(r.stats.headings, 1);
+});
+
+test('문장 안의 굵은 글씨는 소제목이 아니다', () => {
+  const r = format('입장료는 **무료**입니다.');
+  assert.strictEqual(r.text, '입장료는 **무료**입니다.');
+  assert.strictEqual(r.stats.headings, 0);
+});
+
+test('[동영상: ...] 줄은 손대지 않고 따로 세며 글자 수에서 뺀다', () => {
+  const r = format('본문.\n[동영상: 1000009592]\n[사진: 1000009564 — 원경. 다리]');
+  assert.strictEqual(r.text, '본문.\n\n[동영상: 1000009592]\n\n[사진: 1000009564 — 원경. 다리]');
+  assert.strictEqual(r.stats.videos, 1);
+  assert.strictEqual(r.stats.photos, 1);
+  assert.strictEqual(r.stats.chars, 3);
+});

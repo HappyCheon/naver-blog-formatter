@@ -12,6 +12,8 @@
   'use strict';
 
   var PHOTO_RE = /^\[사진\s*:.*\]$/;          // [사진: 파일명 — 설명]
+  var VIDEO_RE = /^\[동영상\s*:.*\]$/;        // [동영상: 파일명]
+  var BOLD_HEADING_RE = /^\*\*\s*([^*][\s\S]*?)\s*\*\*$/; // **한 줄 전체가 굵은 글씨** → 소제목
   var HEADING_RE = /^##\s*[^#\s]/;           // ## 소제목 (네이버 인용구 4번)
   var LIST_RE = /^>\s*\S/;                   // > 목록 줄 (네이버 인용구 2번)
   var HASHTAG_RE = /(^|\s)#([^\s#]+)/g;       // #해시태그 (## 소제목은 제외)
@@ -77,9 +79,15 @@
       }
       listBlock = null;
 
-      // (3) 사진 자리는 손대지 않는다
-      if (PHOTO_RE.test(trimmed)) {
+      // (3) 사진·동영상 자리는 손대지 않는다
+      if (PHOTO_RE.test(trimmed) || VIDEO_RE.test(trimmed)) {
         blocks.push(trimmed);
+        return;
+      }
+      // 한 줄 전체가 **굵은 글씨**면 소제목으로 바꾼다
+      var bold = trimmed.match(BOLD_HEADING_RE);
+      if (bold) {
+        blocks.push('## ' + bold[1].replace(/\s{2,}/g, ' '));
         return;
       }
       // (2) 소제목은 그대로 둔다 ("##소제목"처럼 붙여 쓴 것도 "## "로 맞춤)
@@ -116,10 +124,10 @@
     return { text: output, stats: analyze(output) };
   }
 
-  // 글 상태 세기: 소제목·목록 묶음·사진 자리·해시태그 개수와 본문 글자 수
+  // 글 상태 세기: 소제목·목록 묶음·사진·동영상 자리·해시태그 개수와 본문 글자 수
   function analyze(text) {
     var lines = normalize(text).split('\n');
-    var headings = 0, lists = 0, photos = 0, tags = 0, chars = 0, charsNoSpace = 0, sentences = 0;
+    var headings = 0, lists = 0, photos = 0, videos = 0, tags = 0, chars = 0, charsNoSpace = 0, sentences = 0;
     var inList = false;
 
     lines.forEach(function (raw) {
@@ -132,9 +140,11 @@
       } else {
         inList = false;
         if (PHOTO_RE.test(line)) { photos++; return; }
-        if (HEADING_RE.test(line)) {
+        if (VIDEO_RE.test(line)) { videos++; return; }
+        var boldLine = line.match(BOLD_HEADING_RE);
+        if (boldLine || HEADING_RE.test(line)) {
           headings++;
-          line = line.replace(/^##\s*/, '');
+          line = boldLine ? boldLine[1] : line.replace(/^##\s*/, '');
         } else {
           var lineTags = line.match(HASHTAG_RE) || [];
           tags += lineTags.length;
@@ -153,6 +163,7 @@
       headings: headings,
       lists: lists,
       photos: photos,
+      videos: videos,
       hashtags: tags,
       lines: sentences,
       underMinimum: chars < 2000
