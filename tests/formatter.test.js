@@ -129,3 +129,29 @@ test('붙여넣기 HTML: 너무 긴 굵은 문단은 강조 문장으로 보고 
   assert.equal(r.headings, 0);
   assert.equal(r.text, long);
 });
+
+test('날짜 "2026. 12. 16."는 쪼개지 않는다', () => {
+  assert.equal(F.format('2026. 12. 16. 방문했습니다. 정말 좋았어요.').text,
+    '2026. 12. 16. 방문했습니다.\n\n정말 좋았어요.');
+});
+
+test('마침표 뒤 공백 다음이 숫자면 문장 끝이 아니다', () => {
+  assert.equal(F.format('입장료는 무료입니다. 2층에 카페가 있어요.').text,
+    '입장료는 무료입니다. 2층에 카페가 있어요.');
+});
+
+test('3.5km와 "1." 번호 목록은 지금처럼 유지한다', () => {
+  assert.equal(F.format('거리는 3.5km입니다. 1. 주차장에서 출발합니다. 2. 다리를 건넙니다.').text,
+    '거리는 3.5km입니다.\n\n1. 주차장에서 출발합니다.\n\n2. 다리를 건넙니다.');
+});
+
+test('공백 없이 붙은 해시태그도 맨 끝 한 줄로 모은다', () => {
+  assert.equal(F.format('마지막 문장입니다.#진천농다리 #초평호\n좋아요!#태그1#태그2').text,
+    '마지막 문장입니다.\n\n좋아요!\n\n#진천농다리 #초평호 #태그1 #태그2');
+});
+
+test('C#, 주소의 #, ## 소제목은 해시태그로 보지 않는다', () => {
+  const r = F.format('## 소제목 #아님\nC# 공부와 page.html#sec 주소');
+  assert.equal(r.text, '## 소제목 #아님\n\nC# 공부와 page.html#sec 주소');
+  assert.equal(r.stats.hashtags, 0);
+});

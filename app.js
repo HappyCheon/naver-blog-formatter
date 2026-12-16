@@ -139,6 +139,7 @@
     input.value = ''; output.value = ''; showStats(F.analyze('')); save(); input.focus();
   });
   $('btn-sample').addEventListener('click', function () {
+    if (input.value.trim() && input.value !== SAMPLE && !confirm('초안을 예시로 바꿀까요?')) return;
     input.value = SAMPLE; save(); runFormat();
   });
   output.addEventListener('input', function () { showStats(F.analyze(output.value)); });

@@ -16,7 +16,11 @@
   var BOLD_HEADING_RE = /^\*\*\s*([^*][\s\S]*?)\s*\*\*$/; // **한 줄 전체가 굵은 글씨** → 소제목
   var HEADING_RE = /^##\s*[^#\s]/;           // ## 소제목 (네이버 인용구 4번)
   var LIST_RE = /^>\s*\S/;                   // > 목록 줄 (네이버 인용구 2번)
-  var HASHTAG_RE = /(^|\s)#([^\s#]+)/g;       // #해시태그 (## 소제목은 제외)
+  // #해시태그: 공백 뒤뿐 아니라 "문장입니다.#태그"처럼 붙은 것도 잡는다.
+  // 영문·숫자·#·&·/ 바로 뒤의 #(C#, 주소의 #, ## 소제목)는 해시태그가 아니다.
+  // 단, "#태그1#태그2"처럼 해시태그끼리 붙은 것은 각각 잡는다.
+  var HASHTAG_RE = /(?<![#&\/]|(?<!#[^\s#]*)\w)#([^\s#]+)/g;
+  var DATE_TAIL_RE = /\d{2,4}\.\s?\d{1,2}\.\s?\d{1,2}\.$/; // 2026. 12. 16. 같은 날짜
   var SENTENCE_END_RE = /[.?!…]+["'”’」』)\]]*(?=\s)/g;
   var LIST_NUMBER_RE = /^(\d{1,3}|[가-힣A-Za-z])[.)]$/; // "1." 같은 번호는 문장 끝이 아님
 
@@ -41,6 +45,14 @@
       var end = m.index + m[0].length;
       var chunk = line.slice(start, end).trim();
       if (LIST_NUMBER_RE.test(chunk)) continue; // 번호는 다음 문장과 붙여 둔다
+      if (m[0][0] === '.') {
+        // 마침표 뒤 공백 다음이 숫자면 문장 끝이 아니다 (2026. 12. 16., 번호 등)
+        // 단, "입니다. 1. 다음"처럼 번호 목록이 이어지면 지금처럼 나눈다
+        var after = line.slice(end);
+        if (/^\s+\d/.test(after) && (/\d\.$/.test(chunk) || !/^\s+\d{1,3}[.)](\s|$)/.test(after))) continue;
+        // 날짜 끝의 마침표도 문장 끝이 아니다 (2026. 12. 16. 방문했습니다.)
+        if (DATE_TAIL_RE.test(chunk)) continue;
+      }
       if (chunk) parts.push(chunk);
       start = end;
     }
@@ -98,13 +110,13 @@
 
       var body = trimmed;
       if (opts.collectHashtags) {
-        body = body.replace(HASHTAG_RE, function (_, lead, tag) {
+        body = body.replace(HASHTAG_RE, function (_, tag) {
           var t = cleanTag(tag);
           if (t) {
             var key = t.toLowerCase();
             if (!seen[key]) { seen[key] = true; hashtags.push('#' + t); }
           }
-          return lead;
+          return ' ';
         });
       }
       body = body.replace(/\s{2,}/g, ' ').trim();
@@ -148,7 +160,7 @@
         } else {
           var lineTags = line.match(HASHTAG_RE) || [];
           tags += lineTags.length;
-          line = line.replace(HASHTAG_RE, '$1').trim();
+          line = line.replace(HASHTAG_RE, ' ').replace(/\s{2,}/g, ' ').trim();
           if (!line) return; // 해시태그만 있는 줄은 글자 수에서 뺀다
           sentences++;
         }
